@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { chatgptSession, DictationError } from './codex.mjs'
-import { baseUrl, createAdapter, host, port } from './server.mjs'
+import { createAdapter, host } from './server.mjs'
 
 const states = {
   idle: ['Dictation', 'neutral'],
@@ -11,58 +11,101 @@ const states = {
   error: ['Dictation !', 'warning']
 }
 
-let server
+let stop
+
+function copy(value, message) {
+  const result = spawnSync('/usr/bin/pbcopy', [], { input: value, timeout: 2000 })
+  return result.status === 0 ? message : 'Could not copy to the clipboard. This command requires macOS.'
+}
 
 export default async function activate(orca) {
-  const status = (state, tooltip) => {
-    const [text, tone] = states[state]
-    void orca.host.call('statusBar.update', { id: 'dictation', text, tone, tooltip }).catch(() => {})
-  }
+  let server
   let key
-  let startupError
-  orca.commands.register('dictation.copyKey', () => {
-    if (startupError) return startupError
-    if (!key || !server?.listening) return 'Dictation is starting. Try again shortly.'
-    const copy = spawnSync('/usr/bin/pbcopy', [], { input: key, timeout: 2000 })
-    return copy.status === 0
-      ? 'Local key copied. In Voice select OpenAI Compatible, ' + baseUrl + ', model codex-dictation.'
-      : 'Could not copy the local key. This command requires macOS.'
+  let warning
+  let pending = Promise.resolve()
+  const baseUrl = () => 'http://' + host + ':' + server.address().port + '/v1'
+  const status = (state, tooltip) => {
+    const [text, tone] = states[warning ? 'error' : state]
+    void orca.host.call('statusBar.update', {
+      id: 'dictation', text, tone, tooltip: warning || tooltip
+    }).catch(() => {})
+  }
+  const register = (id, command) => orca.commands.register(id, async () => {
+    await pending
+    if (!server?.listening) return warning || 'Dictation is starting. Try again shortly.'
+    return command(baseUrl())
   })
-  orca.commands.register('dictation.check', async () => {
-    if (startupError) return startupError
-    if (!server?.listening) return 'Dictation is starting.'
+  register('dictation.copyUrl', url =>
+    copy(url, 'Copied ' + url + '. Save this URL and the local API key in Voice.'))
+  register('dictation.copyKey', url =>
+    copy(key, 'Local key copied. In Voice select OpenAI-compatible, ' + url + ', model codex-dictation.'))
+  register('dictation.check', async url => {
     try {
       await chatgptSession(AbortSignal.timeout(12000))
-      status('ready', 'Signed in with ChatGPT · ' + baseUrl)
-      return 'Signed in with ChatGPT. Listening at ' + baseUrl
+      status('ready', 'Signed in with ChatGPT · ' + url)
+      return 'Signed in with ChatGPT. Listening at ' + url
     } catch (error) {
       const message = error instanceof DictationError ? error.message : 'Check codex login status.'
       status('error', message)
       return message
     }
   })
-  try {
-    key = await orca.secrets.get('local-api-key')
-    if (!key) {
-      key = randomBytes(32).toString('base64url')
-      await orca.secrets.set('local-api-key', key)
+
+  async function listen() {
+    let port
+    try {
+      port = (await orca.settings.get('port')) ?? 18765
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+        throw new RangeError('Invalid port')
+      }
+      if (!key) {
+        key = await orca.secrets.get('local-api-key')
+        if (!key) {
+          const generated = randomBytes(32).toString('base64url')
+          await orca.secrets.set('local-api-key', generated)
+          key = generated
+        }
+      }
+      if (server?.address()?.port !== port) {
+        // Bind first so an occupied port never takes down the working adapter.
+        const next = createAdapter(key, (state, tooltip) => {
+          if (server === next) status(state, tooltip)
+        })
+        next.listen(port, host)
+        await once(next, 'listening')
+        server?.close() // let active uploads finish on the previous port
+        server = next
+      }
+      warning = undefined
+      status('idle', 'Listening at ' + baseUrl() + ' · Click to check Codex sign-in')
+    } catch (error) {
+      if (error.code === 'EADDRINUSE') warning = 'Port ' + port + ' is in use.'
+      else if (error instanceof RangeError) warning = 'Choose a port from 1024 to 65535.'
+      else warning = 'Unable to start dictation. Check keychain and network permissions.'
+      if (server?.listening) warning += ' Still listening at ' + baseUrl()
+      status('error', warning)
     }
-    server = createAdapter(key, status)
-    server.listen(port, host)
-    await once(server, 'listening')
-    status('idle', 'Listening at ' + baseUrl + ' · Click to check Codex sign-in')
-  } catch (error) {
-    startupError = error.code === 'EADDRINUSE'
-      ? 'Port ' + port + ' is in use. Stop the conflicting service and restart the plugin.'
-      : 'Could not start dictation. Check the OS keychain and local network permissions.'
-    status('error', startupError)
   }
+
+  // A settings field can emit several changes before the first listen completes.
+  const reload = () => { pending = pending.then(listen) }
+  const subscription = orca.settings.onDidChange(({ key }) => {
+    if (key === 'port') reload()
+  })
+  stop = async () => {
+    subscription.dispose()
+    await pending
+    if (!server?.listening) return
+    const closed = once(server, 'close')
+    server.close()
+    server.closeAllConnections()
+    await closed
+  }
+  reload()
+  await pending
 }
 
 export async function deactivate() {
-  if (!server?.listening) return
-  const closed = once(server, 'close')
-  server.close()
-  server.closeAllConnections()
-  await closed
+  await stop?.()
+  stop = undefined
 }

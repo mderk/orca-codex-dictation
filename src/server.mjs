@@ -3,8 +3,6 @@ import { createServer } from 'node:http'
 import { DictationError, transcribe } from './codex.mjs'
 
 export const host = '127.0.0.1'
-export const port = 18765
-export const baseUrl = 'http://' + host + ':' + port + '/v1'
 const maxBytes = 20 * 1024 * 1024 // Orca sends at most ten minutes of 16 kHz mono PCM16.
 
 async function readRecording(req) {

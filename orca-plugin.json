@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "codex-dictation",
   "name": "Codex Dictation",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Use Orca Voice with your Codex ChatGPT login on macOS. Runs a local transcription adapter and sends recordings to ChatGPT.",
   "author": { "name": "mderk", "url": "https://github.com/mderk" },
   "repository": "https://github.com/mderk/orca-codex-dictation",
@@ -10,9 +10,21 @@
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "src/worker.mjs",
-  "capabilities": [{ "kind": "secrets:own" }],
+  "capabilities": [{ "kind": "secrets:own" }, { "kind": "settings:own" }],
   "contributes": {
+    "settings": [
+      {
+        "key": "port",
+        "title": "Local port",
+        "description": "Listen on 127.0.0.1. After changing this, copy the Base URL and local API key into Voice → OpenAI-compatible.",
+        "type": "integer",
+        "default": 18765,
+        "minimum": 1024,
+        "maximum": 65535
+      }
+    ],
     "commands": [
+      { "id": "dictation.copyUrl", "title": "Codex Dictation: Copy Base URL" },
       { "id": "dictation.copyKey", "title": "Codex Dictation: Copy local API key" },
       { "id": "dictation.check", "title": "Codex Dictation: Check sign-in" }
     ],
