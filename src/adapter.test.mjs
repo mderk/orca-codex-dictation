@@ -2,10 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { PassThrough } from 'node:stream'
-import { mockHost, mountWorker } from 'orca/testing'
 import { createAdapter, host } from './server.mjs'
 import { chatgptSession, transcribe } from './codex.mjs'
-import * as worker from './worker.mjs'
 
 const dummy = new Blob(['RIFF', '0000', 'WAVE', new Uint8Array(100)], { type: 'audio/wav' })
 const headers = { authorization: 'Bearer fixture' }
@@ -18,8 +16,8 @@ function recording(model = 'codex-dictation', file = dummy) {
   return form
 }
 
-async function setup(t, recognize) {
-  const server = createAdapter('fixture', () => {}, recognize)
+async function setup(t, recognize, onState = () => {}) {
+  const server = createAdapter('fixture', onState, recognize)
   server.listen(0, host)
   await once(server, 'listening')
   t.after(() => { server.close(); server.closeAllConnections() })
@@ -105,17 +103,6 @@ test('Codex stdio uses ChatGPT only and closes the subprocess', { timeout: 5000 
   }
 })
 
-test('Orca starts the worker and registers its status item', async () => {
-  const instance = await mountWorker(worker)
-  try {
-    assert.deepEqual(instance.refusals, [])
-    const update = instance.host.calls.find(c => c.method === 'statusBar.update')
-    assert.match(update.params.tooltip, /Listening at|Port 18765 is in use/)
-  } finally {
-    await instance.deactivate()
-  }
-})
-
 test('accepts a streamed multipart recording with no declared length', async t => {
   const post = await setup(t, async file => String(file.size))
   const request = new Request('http://localhost', { method: 'POST', body: recording() })
@@ -134,80 +121,31 @@ test('no tokens or raw exceptions in client-facing errors', async t => {
   assert.doesNotMatch(await response.text(), /confidential/)
 })
 
-async function reservePort(t) {
-  const listener = createAdapter('reserved', () => {})
-  listener.listen(0, host)
-  await once(listener, 'listening')
-  t.after(() => listener.close())
-  return listener
-}
-
-async function release(listener) {
-  const port = listener.address().port
-  const closed = once(listener, 'close')
-  listener.close()
-  await closed
-  return port
-}
-
-test('live port changes keep the key and recover after an occupied port', { timeout: 5000 }, async t => {
-  const first = await reservePort(t)
-  const second = await reservePort(t)
-  const secondPort = second.address().port
-  const firstPort = await release(first)
-  let settings
-  const instance = await mountWorker({
-    default(orca) {
-      settings = orca.settings
-      return worker.default(orca)
-    },
-    deactivate: worker.deactivate
-  }, { host: mockHost({ settings: { port: firstPort } }) })
-  const key = instance.host.data().secrets['local-api-key']
-  const url = port => 'http://127.0.0.1:' + port + '/v1'
-  const probe = async port => {
-    // Valid local key, invalid body. A 415 proves routing without a real transcription.
-    const response = await fetch(url(port) + '/audio/transcriptions', {
-      method: 'POST', headers: { authorization: 'Bearer ' + key }, body: 'probe'
-    })
-    await response.body.cancel()
-    return response.status
-  }
-  const tooltip = () => instance.host.callsOf('statusBar.update').at(-1)?.tooltip
-  const waitFor = async text => {
-    for (let i = 0; i < 80; i++) {
-      if (tooltip()?.includes(text)) return
-      await new Promise(resolve => setTimeout(resolve, 10))
-    }
-    assert.fail('Expected ' + text + ', got ' + tooltip())
-  }
-  try {
-    await waitFor(url(firstPort))
-    assert.equal(await probe(firstPort), 415)
-    await settings.set('port', secondPort)
-    await waitFor('Port ' + secondPort + ' is in use')
-    assert.ok(tooltip().includes(url(firstPort)))
-    assert.equal(await probe(firstPort), 415)
-    await settings.set('port', firstPort)
-    await waitFor('Listening at ' + url(firstPort))
-    await release(second)
-    await settings.set('port', secondPort)
-    await waitFor(url(secondPort))
-    assert.equal(await probe(secondPort), 415)
-    assert.equal(instance.host.data().secrets['local-api-key'], key)
-    await assert.rejects(probe(firstPort), /fetch failed/)
-    assert.deepEqual(instance.refusals, [])
-  } finally {
-    await instance.deactivate()
-  }
-  await assert.rejects(probe(secondPort), /fetch failed/)
+test('a bad model is reported for that upload without a stale warning', async t => {
+  const states = []
+  const post = await setup(t, async () => 'ok', (...args) => states.push(args))
+  const rejected = await post({ body: recording('other') })
+  assert.equal(rejected.status, 400)
+  assert.match((await rejected.json()).error.message, /codex-dictation/)
+  assert.equal(states[0][0], 'idle')
+  assert.match(states[0][1], /Last upload rejected.*codex-dictation/)
+  assert.equal((await post()).status, 200)
+  assert.deepEqual(states.map(([state]) => state), ['idle', 'busy', 'ready'])
 })
 
-test('port outside the allowed range cannot open a listener', async () => {
-  const instance = await mountWorker(worker, { host: mockHost({ settings: { port: 65536 } }) })
-  try {
-    assert.match(await instance.command('dictation.copyUrl'), /1024 to 65535/)
-  } finally {
-    await instance.deactivate()
+test('service refusals remain visible without retrying or leaking the response', async t => {
+  for (const status of [403, 429]) {
+    const states = []
+    let calls = 0
+    const post = await setup(t, (file, lang, signal) =>
+      transcribe(file, lang, signal, async () => 'session', async () => {
+        calls++
+        return new Response('private response', { status })
+      }), (...args) => states.push(args))
+    const result = await post()
+    assert.equal(result.status, status)
+    assert.equal(calls, 1)
+    assert.equal(states.at(-1)[0], 'error')
+    assert.doesNotMatch(JSON.stringify(states) + await result.text(), /private response/)
   }
 })

@@ -72,7 +72,13 @@ export function createAdapter(key, onState, recognize = transcribe) {
       }
       const safe = error instanceof DictationError ? error :
         new DictationError(signal.aborted ? 'Transcription timed out.' : 'Check Codex sign-in and network access.')
-      onState('error', safe.message)
+      // Voice settings are private to Orca. A rejected upload says nothing
+      // about the current settings once the user edits them.
+      if ([400, 413, 415].includes(safe.status)) {
+        onState('idle', 'Last upload rejected: ' + safe.message)
+      } else {
+        onState('error', safe.message)
+      }
       fail(safe.status, safe.message)
     } finally {
       active = undefined

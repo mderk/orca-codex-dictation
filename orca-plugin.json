@@ -2,9 +2,21 @@
   "manifestVersion": 2,
   "id": "codex-dictation",
   "name": "Codex Dictation",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Use Orca Voice with your Codex ChatGPT login on macOS. Runs a local transcription adapter and sends recordings to ChatGPT.",
   "author": { "name": "mderk", "url": "https://github.com/mderk" },
+  "license": "MIT",
+  "homepage": "https://github.com/mderk/orca-codex-dictation",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Codex Dictation for Orca on macOS, with a green audio waveform"
+  },
+  "screenshots": [{
+    "path": "assets/preview.png",
+    "alt": "Floating setup window with Copy buttons for the Base URL, model and masked local API key",
+    "caption": "Keep the setup window above Orca while you fill in Voice settings."
+  }],
   "repository": "https://github.com/mderk/orca-codex-dictation",
   "engines": { "orca": ">=1.4.324" },
   "execution": "trusted-worker",
