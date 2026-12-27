@@ -33,7 +33,7 @@ export async function chatgptSession(signal, refresh = false, launch = spawn) {
   const send = message => child.stdin.write(JSON.stringify(message) + '\n')
   try {
     send({ id: 1, method: 'initialize', params: {
-      clientInfo: { name: 'codex_dictation', title: 'Codex Dictation', version: '0.2.0' }
+      clientInfo: { name: 'codex_dictation', title: 'Codex Dictation', version: '0.3.0' }
     } })
     for await (const line of lines) {
       const { id, result, error } = JSON.parse(line)

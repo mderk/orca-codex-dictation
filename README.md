@@ -10,14 +10,14 @@ This is an independent plugin. It uses ChatGPT's **undocumented** transcription 
 
 1. Use Orca **1.4.324 or later** on your Mac. Install the [Codex CLI](https://developers.openai.com/codex/cli/) and run `codex login` with ChatGPT. Check with `codex login status`. API-key sessions are unsupported.
 2. Open **Settings → Plugins**, install from Git URL `https://github.com/mderk/orca-codex-dictation`, review the worker access and enable the plugin. Alternatively run `orca plugin install mderk/orca-codex-dictation` and review the approval command Orca prints.
-3. Click **Dictation** in the status bar to check the local sign-in. From Orca's command palette, run **Codex Dictation: Copy local API key**. This replaces your clipboard with a random local key. Paste it only into the local provider below.
-4. Open **Settings → Voice**, choose **OpenAI Compatible** and save these values.
+3. Click **Dictation** in Orca’s status bar. A small floating window opens. You can also run **Codex Dictation: Set up Voice** from the palette. The window uses Swift from Xcode or Command Line Tools on macOS. The first launch may take a moment.
+4. Keep that window open beside **Settings → Voice → OpenAI-compatible**. Click each input, click **Copy** on the matching row of the floating window, then press **⌘V**. Save, select the provider, and close the window. Opening it does not change your clipboard. Copying replaces your clipboard, so paste the key only into this local provider.
 
 | Field | Value |
 | --- | --- |
-| Base URL | `http://127.0.0.1:18765/v1` |
+| Base URL | `http://127.0.0.1:18765/v1` by default |
 | Model | `codex-dictation` |
-| API key | Paste the local key from step 3 |
+| API key | **Copy** on the **API Key** row. The key stays hidden. |
 
 5. Enable voice dictation, grant Orca microphone access and try **Test**. Focus the target terminal or chat. Press **⌘E** to start and again to finish in Toggle mode. The shortcut is configurable. Leave AI cleanup off if you only want the transcript.
 
@@ -25,9 +25,7 @@ This is an independent plugin. It uses ChatGPT's **undocumented** transcription 
 
 Open **Settings → Plugins → Codex Dictation** and set **Local port** (1024–65535, default 18765). The server stays on `127.0.0.1` and the path stays `/v1`. The setting applies immediately. Finish any recording before switching.
 
-1. Run **Codex Dictation: Copy Base URL** from the command palette. Paste the result into **Settings → Voice → OpenAI-compatible → Base URL**.
-2. Run **Codex Dictation: Copy local API key** and paste the key again. The key stays the same, but Orca associates it with the provider URL. Keep the model `codex-dictation`.
-3. Save and run **Test**. The plugin cannot change Voice settings on your behalf.
+Click **Dictation**. The window shows the current address. Paste the new URL and key in **Voice → OpenAI-compatible**, then save and run **Test**. The key stays the same, but Orca associates it with the provider URL. The plugin cannot change Voice settings on your behalf.
 
 If the new port is occupied, the status item shows a warning. A running adapter keeps its previous port for this session. **Copy Base URL** always copies the active address. Pick a free port before restarting Orca.
 
@@ -43,6 +41,8 @@ If the new port is occupied, the status item shows a warning. A running adapter 
 
 | Symptom | Action |
 | --- | --- |
+| Setup window unavailable | Without Swift, use the palette commands **Codex Dictation: Copy Base URL** and **Codex Dictation: Copy local API key**. |
+| Check sign-in | Run **Codex Dictation: Check sign-in** in the palette. |
 | Local key rejected | Copy the key from the plugin again and save the Voice settings. Never paste a Codex token here. |
 | CLI missing or signed out | Check `codex login status` and the executable available to Orca. The worker checks Homebrew, `~/.local/bin`, `~/.codex/bin` and PATH. |
 | Port in use | Choose another local port and update Voice as described above. Do not enter your key until the worker is listening. |
@@ -50,7 +50,7 @@ If the new port is occupied, the status item shows a warning. A running adapter 
 
 ## Development
 
-The worker uses Node built-ins. Run from a checkout with the Orca CLI available.
+The worker uses Node built-ins. The optional setup window runs a local AppKit script. It receives the base URL and button feedback. The worker handles clipboard writes. Run from a checkout with the Orca CLI available.
 
 ```sh
 orca plugin validate . --json
