@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { chatgptSession, DictationError } from './codex.mjs'
+import { checkSignIn, DictationError } from './codex.mjs'
 import { setupPanel } from './setup.mjs'
 import { createAdapter, host } from './server.mjs'
 
@@ -53,7 +53,7 @@ export default async function activate(orca) {
     copy(key, 'Local key copied. In Voice select OpenAI-compatible, ' + url + ', model codex-dictation.'))
   register('dictation.check', async url => {
     try {
-      await chatgptSession(AbortSignal.timeout(12000))
+      await checkSignIn(AbortSignal.timeout(12000))
       status('ready', 'Signed in with ChatGPT · ' + url)
       return 'Signed in with ChatGPT. Listening at ' + url
     } catch (error) {

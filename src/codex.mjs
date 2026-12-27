@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, isAbsolute, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 const endpoint = 'https://chatgpt.com/backend-api/transcribe'
@@ -21,9 +21,23 @@ function codexBinary() {
   return paths.find(existsSync) ?? 'codex'
 }
 
-export async function chatgptSession(signal, refresh = false, launch = spawn) {
+// The sign-in command needs only the auth method. Request a credential
+// exclusively when sending a recording to the fixed ChatGPT endpoint.
+export async function checkSignIn(signal, launch = spawn) {
+  await authStatus(signal, false, false, launch)
+}
+
+export function chatgptSession(signal, refresh = false, launch = spawn) {
+  return authStatus(signal, true, refresh, launch)
+}
+
+async function authStatus(signal, includeToken, refresh, launch) {
+  // A relative PATH entry also affects the interpreter of a CLI installed via npm.
+  const path = (process.env.PATH ?? '/usr/bin:/bin').split(delimiter).filter(isAbsolute)
+  if (!path.length) throw new DictationError('Check the CLI installation and PATH.', 503)
   const child = launch(codexBinary(), ['app-server'], {
-    cwd: homedir(), stdio: ['pipe', 'pipe', 'ignore'],
+    cwd: homedir(), env: { ...process.env, PATH: path.join(delimiter) },
+    stdio: ['pipe', 'pipe', 'ignore'],
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])
   })
   const lines = createInterface({ input: child.stdout })
@@ -40,13 +54,13 @@ export async function chatgptSession(signal, refresh = false, launch = spawn) {
       if (error) break
       if (id === 1) {
         send({ method: 'initialized' })
-        send({ id: 2, method: 'getAuthStatus', params: { includeToken: true, refreshToken: refresh } })
+        send({ id: 2, method: 'getAuthStatus', params: { includeToken, refreshToken: refresh } })
       }
       if (id === 2) {
-        if (result?.authMethod !== 'chatgpt' || !result.authToken) {
+        if (result?.authMethod !== 'chatgpt' || (includeToken && !result.authToken)) {
           throw new DictationError('Run codex login and sign in with ChatGPT.', 401)
         }
-        return result.authToken
+        return includeToken ? result.authToken : undefined
       }
     }
   } finally {
@@ -77,6 +91,7 @@ export async function transcribe(file, language, signal, session = chatgptSessio
     }
     const result = await response.json()
     if (typeof result?.text !== 'string') throw new DictationError('Unexpected transcription response.')
-    return result.text.trim()
+    // Treat cloud output as plain text even in terminals without bracketed paste.
+    return result.text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/gu, ' ').trim()
   }
 }

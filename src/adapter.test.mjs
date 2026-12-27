@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { createAdapter, host } from './server.mjs'
-import { chatgptSession, transcribe } from './codex.mjs'
+import { chatgptSession, checkSignIn, transcribe } from './codex.mjs'
 
 const dummy = new Blob(['RIFF', '0000', 'WAVE', new Uint8Array(100)], { type: 'audio/wav' })
 const headers = { authorization: 'Bearer fixture' }
@@ -87,19 +87,26 @@ test('cancelling the client aborts recognition and a second recording cannot ove
 
 test('Codex stdio uses ChatGPT only and closes the subprocess', { timeout: 5000 }, async () => {
   for (const authMethod of ['chatgpt', 'apikey']) {
-    const child = Object.assign(new EventEmitter(), {
-      stdin: new PassThrough(), stdout: new PassThrough(), kill() { this.killed = true }
-    })
-    child.stdin.on('data', chunk => {
-      const { id, method } = JSON.parse(chunk)
-      if (method === 'initialized') return
-      const result = id === 1 ? {} : { authMethod, authToken: 'session' }
-      queueMicrotask(() => child.stdout.write(JSON.stringify({ id, result }) + '\n'))
-    })
-    const session = chatgptSession(new AbortController().signal, false, () => child)
-    if (authMethod === 'chatgpt') assert.equal(await session, 'session')
-    else await assert.rejects(session, /codex login/)
-    assert.equal(child.killed, true)
+    for (const includeToken of [false, true]) {
+      const child = Object.assign(new EventEmitter(), {
+        stdin: new PassThrough(), stdout: new PassThrough(), kill() { this.killed = true }
+      })
+      let request
+      child.stdin.on('data', chunk => {
+        const { id, method, params } = JSON.parse(chunk)
+        if (method === 'initialized') return
+        if (id === 2) request = { method, params }
+        const result = id === 1 ? {} : { authMethod, authToken: params.includeToken ? 'session' : null }
+        queueMicrotask(() => child.stdout.write(JSON.stringify({ id, result }) + '\n'))
+      })
+      const signal = new AbortController().signal
+      const launch = () => child
+      const session = includeToken ? chatgptSession(signal, false, launch) : checkSignIn(signal, launch)
+      if (authMethod === 'chatgpt') assert.equal(await session, includeToken ? 'session' : undefined)
+      else await assert.rejects(session, /codex login/)
+      assert.deepEqual(request, { method: 'getAuthStatus', params: { includeToken, refreshToken: false } })
+      assert.equal(child.killed, true)
+    }
   }
 })
 
@@ -148,4 +155,37 @@ test('service refusals remain visible without retrying or leaking the response',
     assert.equal(states.at(-1)[0], 'error')
     assert.doesNotMatch(JSON.stringify(states) + await result.text(), /private response/)
   }
+})
+
+test('the adapter returns single-line plain text without terminal control characters', async () => {
+  const text = await transcribe(dummy, null, new AbortController().signal, async () => 'session',
+    async () => Response.json({ text: 'Привет\r\nмир\t🌍\u001b\u009b\u007f!\u2028ok' }))
+  assert.equal(text, 'Привет мир 🌍 ! ok')
+})
+
+test('unknown paths, browser preflight and foreign host headers are rejected before recognition', async t => {
+  let requests = 0
+  const server = createAdapter('fixture', () => {}, () => { requests++ })
+  server.listen(0, host)
+  await once(server, 'listening')
+  t.after(() => { server.close(); server.closeAllConnections() })
+  const { request } = await import('node:http')
+  function status(method, path, authority) {
+    return new Promise((resolve, reject) => {
+      const req = request({ host, port: server.address().port, method, path,
+        headers: { ...headers, host: authority } }, response => {
+        response.resume()
+        resolve(response.statusCode)
+      })
+      req.on('error', reject)
+      req.end()
+    })
+  }
+  const route = '/v1/audio/transcriptions'
+  const local = host + ':' + server.address().port
+  assert.equal(await status('OPTIONS', route, local), 404)
+  assert.equal(await status('GET', route, local), 404)
+  assert.equal(await status('POST', '/v1/other', local), 404)
+  assert.equal(await status('POST', route, 'example.org'), 403)
+  assert.equal(requests, 0)
 })

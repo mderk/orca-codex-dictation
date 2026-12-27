@@ -2,6 +2,7 @@
 
 ## 0.4.0
 
+- Check sign-in without requesting a token, restrict CLI lookup to absolute PATH entries and normalize control characters and line breaks in transcripts. See the [security review](SECURITY.md).
 - Show a neutral status after an invalid recording or model. Orca still gets the error for that request, and the tooltip explains the last rejection.
 - Add English and Russian setup guides, privacy details, a setup preview and directory artwork.
 - Add automated checks for the adapter, setup window and both guides.

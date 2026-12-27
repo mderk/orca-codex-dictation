@@ -2,7 +2,7 @@
 
 # Codex Dictation for Orca
 
-[Русский](README.ru.md) · [MIT](LICENSE) · [Release notes](CHANGELOG.md)
+[Русский](README.ru.md) · [MIT](LICENSE) · [Security review](SECURITY.md) · [Release notes](CHANGELOG.md)
 
 Dictate into Orca terminals and chats on macOS using the ChatGPT account signed into Codex CLI. Orca handles the microphone, shortcut and text insertion. **Dictation** in the status bar opens setup. Start recording with Orca’s own Voice shortcut.
 
@@ -48,15 +48,15 @@ Click **Search** in the sidebar to open the [Jump Palette](https://orca.dev/docs
 | **Codex Dictation: Set up Voice** | Open the same window as the status item. |
 | **Codex Dictation: Copy Base URL** | Copy the active address. Paste into Base URL. |
 | **Codex Dictation: Copy local API key** | Copy the secret. Paste only into API Key for the local address above. |
-| **Codex Dictation: Check sign-in** | Check the Codex session and listener without sending audio. |
+| **Codex Dictation: Check sign-in** | Check the Codex session and listener without requesting a token or sending audio. |
 
 Without Swift, use both copy commands and type `codex-dictation` manually. Then save and test as above.
 
 ## Change the port
 
-Finish recording. In **Settings → Plugins → Codex Dictation**, change **Local port** (1024–65535, default 18765). The change applies immediately. Only the port is configurable. The host stays `127.0.0.1` and the path stays `/v1`.
+Finish recording and turn off Voice while you change the address. In **Settings → Plugins → Codex Dictation**, change **Local port** (1024–65535, default 18765). The change applies immediately. Only the port is configurable. The host stays `127.0.0.1` and the path stays `/v1`.
 
-Click **Dictation** to see the active URL. Under **Voice → Cloud → OpenAI-compatible provider → Edit**, paste the new URL and copy the key again. The key stays the same, but Orca associates it with the address. Save and test. If the port is busy, a running adapter keeps its previous address for this session. Choose a free port before restarting. Never send audio or paste the key to a port the plugin failed to bind.
+Click **Dictation** to see the active URL. Under **Voice → Cloud → OpenAI-compatible provider → Edit**, paste the new URL and copy the key again. The key stays the same, but Orca associates it with the address. Verify the active address, save, re-enable Voice and test. If the port is busy, a running adapter keeps its previous address for this session. Choose a free port before restarting. Never send audio or paste the key to a port the plugin failed to bind.
 
 ## Troubleshooting
 
@@ -66,7 +66,7 @@ Click **Dictation** to see the active URL. Under **Voice → Cloud → OpenAI-co
 | `Dictation !` | Hover for the error. A green indicator can mean sign-in succeeded. Only a transcript confirms recognition. |
 | Wrong model | Edit the compatible provider, set exactly `codex-dictation`, save and retry. A rejected upload stays in the tooltip until the next status change. The plugin cannot see edits to Voice settings. |
 | Local key rejected | Check the URL and port first. Copy the local key again, save and retry. |
-| CLI missing or signed out | Run `codex login status`. Orca may have a different environment from your shell. The worker looks in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, `~/.codex/bin`, then PATH. |
+| CLI missing or signed out | Run `codex login status`. Orca may have a different environment from your shell. The worker looks in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, `~/.codex/bin`, then absolute PATH entries. |
 | 403 or 429 from ChatGPT | Check account access or wait for rate limits. Only one recording can run at a time. |
 | “Failed to paste image” | Use Orca Voice in a focused input. Check that the shortcut isn’t triggering another dictation tool. |
 
@@ -76,12 +76,12 @@ Click **Dictation** to see the active URL. Under **Voice → Cloud → OpenAI-co
 - The [panel](src/setup.mjs) receives the URL and button feedback. Copy actions use macOS `pbcopy`. The unmasked key can remain in clipboard history or sync to other devices. Anyone with the key and access to your local listener can request transcriptions through your account.
 - Orca sends a WAV to the [local adapter](src/server.mjs) via `POST /v1/audio/transcriptions` with the local key. The adapter limits multipart requests to 20 MiB and sets a 60-second timeout. Orca may stop earlier.
 - The [Codex client](src/codex.mjs) starts `codex app-server` over standard input/output for each session lookup. It obtains a ChatGPT token in memory and sends the audio and optional language hint to `https://chatgpt.com/backend-api/transcribe` over HTTPS. On HTTP 401 it requests a refreshed token and retries once. Redirects are blocked. There is no fallback to a paid API.
-- The plugin returns text to Orca. It does not log or persist recordings, transcripts or ChatGPT tokens. Orca, Codex and ChatGPT handle their own data separately.
+- The plugin replaces control characters and line breaks with spaces before returning text to Orca. It does not log or persist recordings, transcripts or ChatGPT tokens. Orca, Codex and ChatGPT handle their own data separately.
 
 ## Update or remove
 
 Orca updates independently. For a Git install, run `orca plugin update mderk.codex-dictation` to get the latest version tag. Review any new access. A commit-pinned install stays pinned.
 
-Before disabling or removing the plugin, switch to another speech model or turn off Voice. Remove the saved **OpenAI-compatible provider** in Voice if it still points to this plugin. Under **Plugins → Installed**, turn off the switch to stop the listener or choose **⋯ → Remove…** to delete plugin data. The CLI equivalent is `orca plugin uninstall mderk.codex-dictation`. After reinstalling, copy the new key.
+Another process could use the saved port once the listener stops. Before disabling or removing the plugin, switch to another speech model or turn off Voice. Remove the saved **OpenAI-compatible provider** in Voice if it still points to this plugin. Under **Plugins → Installed**, turn off the switch to stop the listener or choose **⋯ → Remove…** to delete plugin data. The CLI equivalent is `orca plugin uninstall mderk.codex-dictation`. After reinstalling, copy the new key.
 
 [Development and tests](CONTRIBUTING.md) · Tested with Orca 1.4.324 and Codex CLI 0.179.0 on macOS.
