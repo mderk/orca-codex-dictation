@@ -13,5 +13,5 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
-      - run: node --test src/adapter.test.mjs src/setup.test.mjs src/docs.test.mjs
+      - run: node --test src/adapter.test.mjs src/setup.test.mjs src/docs.test.mjs linux/key.test.mjs
       - run: swiftc -typecheck src/Setup.swift

@@ -1,5 +1,9 @@
 # Security and privacy
 
+## Linux service
+
+The optional Linux service runs as the Orca user outside the plugin permission model. The adapter only listens on IPv4 loopback. Its bearer key lives in a private directory under the user's home with mode 0600. The setup helper needs access to Orca's existing host secret store and local RPC. Build it from trusted sources, run it as the server user and remove it after use. The helper refuses a different saved provider. A compromised user session can read both local credentials and audio. Paired clients allowed to use Voice can consume the host's Codex quota. Keep the listener off the network and disable Voice before stopping it.
+
 ## Scope of the 0.4.0 review
 
 This source review covered the worker, local HTTP adapter, Codex subprocess, setup panel, release files and CI. The automated tests use fake credentials and recordings. A separate local check verified that Codex CLI 0.179.0 can report a ChatGPT session without returning a token. This review does not cover the internals of Orca, Codex, macOS or the remote service. It is not an independent audit.

@@ -7,7 +7,7 @@ Use macOS, Node.js 24, Swift (Xcode or Command Line Tools) and the Orca CLI. The
 From the repository root, run the same standalone checks as GitHub Actions.
 
 ```sh
-node --test src/adapter.test.mjs src/setup.test.mjs src/docs.test.mjs
+node --test src/adapter.test.mjs src/setup.test.mjs src/docs.test.mjs linux/key.test.mjs
 swiftc -typecheck src/Setup.swift
 ```
 

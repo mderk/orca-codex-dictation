@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Run the shared Codex adapter as a Linux user service. Configure Voice on a running Orca host with a separate setup helper. The Mac plugin keeps its existing permissions.
+
 ## 0.4.0
 
 - Check sign-in without requesting a token, restrict CLI lookup to absolute PATH entries and normalize control characters and line breaks in transcripts. See the [security review](SECURITY.md).

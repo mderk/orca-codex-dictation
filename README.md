@@ -8,6 +8,10 @@ Dictate into Orca terminals and chats on macOS using the ChatGPT account signed 
 
 **Audio goes to ChatGPT.** This independent community plugin uses an [undocumented transcription endpoint used by Codex](https://github.com/openai/codex/blob/d67252e7481ca803a546071fd1d28a14567adc5b/codex-rs/backend-client/src/client.rs#L537-L571). Availability, limits and behavior can change. Signing in or having a subscription does not guarantee access. No OpenAI Platform API key is required.
 
+## Android and Linux
+
+For mobile dictation with the connected computer's Codex login, choose **Settings → Voice → Transcribe on → Computer** on Android when available. **Automatic** can prefer the phone's own speech engine. Use this plugin on Mac and the [standalone service](linux/README.md) on a headless Linux server. Each host keeps its own login and local key. Audio goes through the selected host to ChatGPT.
+
 ## Install on your Mac
 
 1. Use **Orca 1.4.324 or later** with cloud speech models allowed. Install [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) on the same Mac. Run `codex login status` in Terminal. If needed, run `codex login` and choose ChatGPT. API-key sessions are unsupported.

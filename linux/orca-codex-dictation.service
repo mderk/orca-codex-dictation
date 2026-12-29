@@ -1,0 +1,18 @@
+[Unit]
+Description=Codex Dictation for Orca Voice
+After=network.target
+
+[Service]
+Type=exec
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h
+ExecStart=/usr/bin/env node %h/.local/share/orca-codex-dictation/linux/serve.mjs
+Restart=on-failure
+RestartSec=10s
+UMask=0077
+NoNewPrivileges=yes
+LimitCORE=0
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=default.target
