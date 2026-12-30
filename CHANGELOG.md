@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Run the shared Codex adapter as a Linux user service. Configure Voice on a running Orca host with a separate setup helper. The Mac plugin keeps its existing permissions.
 

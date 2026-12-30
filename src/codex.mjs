@@ -47,7 +47,7 @@ async function authStatus(signal, includeToken, refresh, launch) {
   const send = message => child.stdin.write(JSON.stringify(message) + '\n')
   try {
     send({ id: 1, method: 'initialize', params: {
-      clientInfo: { name: 'codex_dictation', title: 'Codex Dictation', version: '0.4.0' }
+      clientInfo: { name: 'codex_dictation', title: 'Codex Dictation', version: '0.5.0' }
     } })
     for await (const line of lines) {
       const { id, result, error } = JSON.parse(line)

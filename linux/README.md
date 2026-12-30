@@ -6,7 +6,7 @@ The user service and the Mac plugin share the same transcription adapter. The ph
 
 Use a non-root account running an existing headless Orca server with a private `~/.orca` profile, systemd user services, `ss`, Node.js 24 or newer, and Codex CLI signed in with ChatGPT. The service searches `~/.local/bin`, `/usr/local/bin`, `/usr/bin` and `/bin`. Run `codex login status` as the service user. Check that cloud speech is allowed on the host.
 
-The setup helper uses Orca source APIs. It was built with the 1.4.326 sources and tested with the 1.4.263 Linux server. Other builds can change the credential store or speech RPC. Use a reviewed checkout with its dependencies already installed. No Orca fork or desktop process is required on Linux.
+The setup helper uses internal Orca source APIs. It was built with the 1.4.326 sources and tested with the 1.4.263 Linux server. Other builds can change the credential store or speech RPC. Use a reviewed checkout with its dependencies already installed. No Orca fork or desktop process is required on Linux.
 
 ## Setup
 
@@ -16,7 +16,7 @@ The setup helper uses Orca source APIs. It was built with the 1.4.326 sources an
    sh linux/build-connect.sh /path/to/orca /path/to/connect.cjs
    ```
 
-2. Copy the helper and the `src/` and `linux/` directories from the same revision to a private staging directory on Linux. Run these commands there as the Orca user.
+2. Copy `connect.cjs` and the plugin’s `src/` and `linux/` directories from the same revision to a private staging directory on Linux. Keep both directories next to `connect.cjs`. Do not copy the Orca checkout or credentials. Run these commands there as the Orca user.
 
    ```sh
    node connect.cjs --check
